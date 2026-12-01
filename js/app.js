@@ -1146,6 +1146,7 @@ function renderSalesStats() {
   const remaining = target - monthTotal;
   document.getElementById('sales-month-stats').innerHTML = [
     statHtml(TEXTS.salesMonthTotal, TEXTS.yen(monthTotal)),
+    statHtml(TEXTS.salesMonthRemote, TEXTS.yen(sum('remote'))),
     target
       ? statHtml(remaining >= 0 ? TEXTS.salesRemaining : TEXTS.salesOver, TEXTS.yen(Math.abs(remaining)))
       : statHtml(TEXTS.salesRemaining, '—', TEXTS.salesNoTarget),

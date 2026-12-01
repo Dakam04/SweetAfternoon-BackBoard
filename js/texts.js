@@ -84,6 +84,7 @@ window.BACK_TEXTS = {
   salesMonthTitle: (year, month) => `${year}年${month}月の目標`,
   salesTarget: '月の目標売上',
   salesMonthTotal: '今月の売上',
+  salesMonthRemote: 'うち遠隔',
   salesRemaining: '残り',
   salesOver: '目標を超えた分',
   salesRate: '達成率',
