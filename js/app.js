@@ -28,8 +28,8 @@ const state = {
   // wage: { base, nightRate }  시급 설정. cast.rate / cast.nightRate 가 있으면 그쪽을 쓴다.
   // sales: { 'YYYY-MM-DD': { guests, store, remote } }  그날의 손님 수와 매상(가게・원격, 円)
   // targets: { 'YYYY-MM': amount }  그달의 목표 매상(円)
-  // cash: { 'YYYY-MM-DD': { start, expenses: [{ name, amount }], cards: [{ name, amount }], memo } }  가게 현금. 매상(sales)과는 따로 둔다.
-  //   start: 그날 처음에 있던 돈(今あるお金). 안 넣었으면 null = 전날 남은 돈. 남은 돈 = start − 경비
+  // cash: { 'YYYY-MM-DD': { add, expenses: [{ name, amount }], cards: [{ name, amount }], memo } }  가게 현금. 매상(sales)과는 따로 둔다.
+  //   add: 그날 추가된 돈(追加されたお金). 남은 돈 = 전날 남은 돈 + add − 경비
   //   cards: 카드 결제 한 건씩(name 은 메모)
   //   카드는 가게로 들어오는 돈이지만 레지 현금이 아니라 나중에 입금되므로 현금 계산에는 안 넣는다.
   //   expenses: 가게 현금에서 낸 경비, cash: 직접 고친 남은 현금(안 고쳤으면 null = 계산한 금액), memo: 메모
@@ -266,15 +266,10 @@ function normalizeExpense(value) {
   return name.trim() || amount ? { name, amount } : null;
 }
 
-// 직접 넣은 금액은 0円도 기록이다. 비어 있을 때만 null.
-function toCount(value) {
-  return value === null || value === undefined || value === '' ? null : toAmount(value);
-}
-
 // 경비 칸은 입력 중에 빈 줄이 있을 수 있으므로, 이름이나 금액이 있는 것만 「들어 있다」고 본다.
 function hasCashContent(day) {
   const filled = (rows) => rows.some((row) => row.name.trim() || row.amount);
-  return Boolean(day.start !== null || day.memo.trim() || filled(day.expenses) || filled(day.cards));
+  return Boolean(day.add || day.memo.trim() || filled(day.expenses) || filled(day.cards));
 }
 
 function normalizeCash(value) {
@@ -287,7 +282,7 @@ function normalizeCash(value) {
       continue;
     }
     const day = {
-      start: toCount(raw.start),
+      add: toAmount(raw.add),
       expenses: Array.isArray(raw.expenses) ? raw.expenses.map(normalizeExpense).filter(Boolean) : [],
       // 예전 데이터의 card(합계 하나)는 메모 없는 한 건으로 읽는다.
       cards: Array.isArray(raw.cards)
@@ -1271,7 +1266,7 @@ function handleSalesInput(event) {
 // ---------- 현금 ----------
 
 function cashOf(key) {
-  return state.data.cash[key] || { start: null, expenses: [], cards: [], memo: '' };
+  return state.data.cash[key] || { add: 0, expenses: [], cards: [], memo: '' };
 }
 
 // 줄마다 이름(메모)과 금액을 넣는 목록: 경비와 카드 결제
@@ -1296,32 +1291,23 @@ function cardTotal(day) {
   return listTotal(day.cards);
 }
 
-// 날짜 순으로 「처음 있던 돈 − 경비 = 남은 돈」을 이어 간다.
-// 처음 있던 돈을 안 넣은 날은 전날 남은 돈에서 시작한다. 기록이 없는 날은 그대로 넘어간다.
-//   반환: { 'YYYY-MM-DD': { start, end } }
-//   diff: 직접 넣은 今あるお金 − 전날 남은 돈 (늘었으면 +, 줄었으면 −). 첫 기록이거나 안 넣었거나 같으면 null
+// 날짜 순으로 「전날 남은 돈 + 추가된 돈 − 경비 = 남은 돈」을 이어 간다. 기록이 없는 날은 그대로 넘어간다.
+//   반환: { 'YYYY-MM-DD': { start(전날 남은 돈), end(남은 돈) } }
 function cashLedger() {
   const ledger = {};
   let running = 0;
-  let hasPrev = false;
   for (const key of Object.keys(state.data.cash).sort()) {
     const day = state.data.cash[key];
-    const start = day.start === null ? running : day.start;
-    const end = start - expenseTotal(day);
-    const diff = day.start !== null && hasPrev && day.start !== running ? day.start - running : null;
-    ledger[key] = { start, end, diff };
+    const end = running + day.add - expenseTotal(day);
+    ledger[key] = { start: running, end };
     running = end;
-    hasPrev = true;
   }
   return ledger;
 }
 
-// 차액 표시: +는 초록, −는 빨강
-function diffHtml(diff) {
-  if (!diff) {
-    return '';
-  }
-  return `<span class="cash-diff ${diff > 0 ? 'is-plus' : 'is-minus'}">${escapeHtml(TEXTS.cashDiff(diff))}</span>`;
+// 추가된 돈 표시 (초록 +)
+function addHtml(amount) {
+  return amount ? `<span class="cash-diff is-plus">+${escapeHtml(TEXTS.yen(amount))}</span>` : '';
 }
 
 // 전날까지의 남은 돈과, 그게 어느 날 기록인지
@@ -1347,6 +1333,7 @@ function renderCash() {
   document.getElementById('cash-day-title').textContent = TEXTS.cashDayTitle(dateLabel(key));
   const day = cashOf(key);
   document.getElementById('cash-memo').value = day.memo;
+  document.getElementById('cash-add').value = day.add || '';
   renderCashList('expenses');
   renderCashList('cards');
   renderCashStats();
@@ -1368,27 +1355,17 @@ function renderCashList(list) {
   document.getElementById(`cash-${list}-total`).textContent = listTotalText(rows);
 }
 
-// 처음 있던 돈, 남은 돈, 날짜별 표를 다시 그린다.
-// 「今あるお金」 칸: 직접 넣지 않았으면 전날 남은 돈을 회색(is-auto)으로 보여 준다. 그 칸에 입력하는 중에는 건드리지 않는다.
+// 전날 남은 돈, 남은 돈, 날짜별 표를 다시 그린다.
 function renderCashStats() {
   const key = state.date;
   const day = cashOf(key);
   const ledger = cashLedger();
   const carried = carriedCash(key, ledger);
-  const isAuto = day.start === null;
-  const start = isAuto ? (carried ? carried.amount : 0) : day.start;
-
-  const now = document.getElementById('cash-now');
-  if (document.activeElement !== now) {
-    now.value = isAuto ? (carried ? carried.amount : '') : day.start;
-    now.classList.toggle('is-auto', isAuto && Boolean(carried));
-  }
-  // 전날에서 이어졌으면 안내, 직접 넣은 금액이 전날 남은 돈과 다르면 얼마나 다른지
-  const diff = !isAuto && carried && day.start !== carried.amount ? day.start - carried.amount : null;
-  document.getElementById('cash-start').innerHTML = isAuto && carried
-    ? escapeHtml(TEXTS.cashStart(TEXTS.yen(carried.amount), shortDate(carried.from)))
-    : (diff === null ? '' : `${escapeHtml(TEXTS.cashDiffFrom(TEXTS.yen(carried.amount)))} ${diffHtml(diff)}`);
-  document.getElementById('cash-left').textContent = TEXTS.yen(start - expenseTotal(day));
+  const start = carried ? carried.amount : 0;
+  document.getElementById('cash-start').textContent = carried
+    ? TEXTS.cashStart(TEXTS.yen(carried.amount), shortDate(carried.from))
+    : TEXTS.cashNoStart;
+  document.getElementById('cash-left').textContent = TEXTS.yen(start + day.add - expenseTotal(day));
 
   const month = monthKey(key);
   const days = Object.keys(state.data.cash)
@@ -1398,8 +1375,7 @@ function renderCashStats() {
   const sum = (pick) => days.reduce((acc, row) => acc + pick(row), 0);
   const rows = days.map((row) => `<tr${row.key === key ? ' class="is-current"' : ''}>
       <th scope="row"><button type="button" class="link-button" data-action="cash-day" data-date="${row.key}">${escapeHtml(shortDate(row.key))}</button></th>
-      <td>${diffHtml(row.diff)}</td>
-      <td>${escapeHtml(TEXTS.yen(row.start))}</td>
+      <td>${addHtml(row.add)}</td>
       <td>${escapeHtml(TEXTS.yen(expenseTotal(row)))}</td>
       <td>${escapeHtml(TEXTS.yen(row.end))}</td>
       <td>${escapeHtml(TEXTS.yen(cardTotal(row)))}</td>
@@ -1411,8 +1387,7 @@ function renderCashStats() {
       : `<div class="table-scroll"><table class="table">
         <thead><tr>
           <th scope="col">${escapeHtml(TEXTS.colDate)}</th>
-          <th scope="col">${escapeHtml(TEXTS.colDiff)}</th>
-          <th scope="col">${escapeHtml(TEXTS.colCashNow)}</th>
+          <th scope="col">${escapeHtml(TEXTS.colAdd)}</th>
           <th scope="col">${escapeHtml(TEXTS.colExpenses)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCashEnd)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCard)}</th>
@@ -1421,8 +1396,7 @@ function renderCashStats() {
         <tbody>${rows.join('')}</tbody>
         <tfoot><tr>
           <th scope="row">${escapeHtml(TEXTS.totalRow)}</th>
-          <td>${diffHtml(sum((row) => row.diff || 0))}</td>
-          <td></td>
+          <td>${addHtml(sum((row) => row.add))}</td>
           <td>${escapeHtml(TEXTS.yen(sum(expenseTotal)))}</td>
           <td></td>
           <td>${escapeHtml(TEXTS.yen(sum(cardTotal)))}</td>
@@ -1438,10 +1412,9 @@ function cashDayCards(days, key, sum) {
   const cards = days.map((row) => `<li class="cash-day${row.key === key ? ' is-current' : ''}">
       <div class="cash-day__head">
         <button type="button" class="link-button" data-action="cash-day" data-date="${row.key}">${escapeHtml(shortDate(row.key))}</button>
-        ${diffHtml(row.diff)}
       </div>
       <div class="cash-day__grid">
-        ${item(TEXTS.colCashNow, yen(row.start))}
+        ${item(TEXTS.colAdd, addHtml(row.add) || yen(0))}
         ${item(TEXTS.colExpenses, yen(expenseTotal(row)))}
         ${item(TEXTS.colCashEnd, yen(row.end))}
         ${item(TEXTS.colCard, yen(cardTotal(row)))}
@@ -1451,7 +1424,7 @@ function cashDayCards(days, key, sum) {
   return `<ul class="cash-days">${cards.join('')}</ul>
     <div class="cash-days__total">
       <strong>${escapeHtml(TEXTS.totalRow)}</strong>
-      ${item(TEXTS.colDiff, diffHtml(sum((row) => row.diff || 0)) || '—')}
+      ${item(TEXTS.colAdd, addHtml(sum((row) => row.add)) || yen(0))}
       ${item(TEXTS.colExpenses, yen(sum(expenseTotal)))}
       ${item(TEXTS.colCard, yen(sum(cardTotal)))}
     </div>`;
@@ -1469,9 +1442,8 @@ function handleCashInput(event) {
   const { list } = input.dataset;
   if (field === 'memo') {
     next.memo = input.value;
-  } else if (field === 'start') {
-    next.start = toCount(input.value);
-    input.classList.remove('is-auto');
+  } else if (field === 'add') {
+    next.add = toAmount(input.value);
   } else if (list in CASH_LISTS) {
     const row = next[list][Number(input.dataset.index)];
     if (!row) {
@@ -2219,13 +2191,6 @@ function init() {
   document.getElementById('view-sales').addEventListener('input', handleSalesInput);
   document.getElementById('cash-date').addEventListener('change', (event) => moveDate(event.target.value));
   document.getElementById('view-cash').addEventListener('input', handleCashInput);
-  // 전날에서 이어진 「今あるお金」 칸을 누르면 전체를 골라, 치는 대로 바꿔 쓰이게 한다. 비우고 나가면 다시 전날 남은 돈을 보여 준다.
-  document.getElementById('cash-now').addEventListener('focusin', (event) => {
-    if (event.target.classList.contains('is-auto')) {
-      event.target.select();
-    }
-  });
-  document.getElementById('cash-now').addEventListener('focusout', () => setTimeout(renderCashStats));
 
   document.getElementById('period-from').addEventListener('change', (event) => setPeriod(event.target.value, state.to));
   document.getElementById('period-to').addEventListener('change', (event) => setPeriod(state.from, event.target.value));

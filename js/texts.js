@@ -102,8 +102,9 @@ window.BACK_TEXTS = {
 
   // ---------- 현금 ----------
   cashDayTitle: (date) => `${date}の現金`,
-  cashNow: '今あるお金',
-  cashStart: (amount, date) => `前日の残り ${amount}（${date}）が入っています。違えば書き換えてください。`,
+  cashAdd: '追加されたお金',
+  cashStart: (amount, date) => `前日の残り ${amount}（${date}）`,
+  cashNoStart: '前日の残り 0円（まだ記録がありません）',
   cashExpenses: '経費',
   expenseName: '経費の項目',
   expenseNamePlaceholder: '項目（氷、買い出しなど）',
@@ -119,10 +120,7 @@ window.BACK_TEXTS = {
   cashMemo: 'メモ',
   cashDaysTitle: (month) => `${month}月の日別`,
   cashDaysEmpty: 'この月の現金の記録はまだありません。',
-  colCashNow: 'あったお金',
-  colDiff: '差額',
-  cashDiff: (diff) => `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('ja-JP')}円`,
-  cashDiffFrom: (amount) => `前日の残り ${amount} との差額`,
+  colAdd: '追加',
   colExpenses: '経費',
   colCashEnd: '残り',
   colCard: 'カード',
