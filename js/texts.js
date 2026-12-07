@@ -9,7 +9,7 @@ window.BACK_TEXTS = {
 
   // ---------- 탭 ----------
   viewTabsLabel: '画面の切り替え',
-  viewTabs: { entry: '入力', sales: '売上', summary: '集計・明細', settings: '設定' },
+  viewTabs: { entry: '入力', sales: '売上', cash: '現金', summary: '集計・明細', settings: '設定' },
 
   // ---------- 날짜 ----------
   prevDay: '前の日',
@@ -99,6 +99,38 @@ window.BACK_TEXTS = {
   colStore: 'お店',
   colRemote: '遠隔',
   colPerGuest: '客単価',
+
+  // ---------- 현금 ----------
+  cashDayTitle: (date) => `${date}の現金`,
+  cashNow: '今あるお金',
+  cashStart: (amount, date) => `前日の残り ${amount}（${date}）が入っています。違えば書き換えてください。`,
+  cashExpenses: '経費',
+  expenseName: '経費の項目',
+  expenseNamePlaceholder: '項目（氷、買い出しなど）',
+  expenseAmount: '経費の金額（円）',
+  addExpense: '＋ 経費を追加',
+  cashLeft: '残りのお金',
+  cashCard: 'カード決済',
+  cardName: 'カード決済のメモ',
+  cardNamePlaceholder: 'メモ（お客さん、席など）',
+  cardAmount: 'カード決済の金額（円）',
+  addCard: '＋ カード決済を追加',
+  cashDeposit: 'カード入金',
+  depositName: 'カード入金のメモ',
+  depositNamePlaceholder: 'メモ（何月分など）',
+  depositAmount: 'カード入金の金額（円）',
+  addDeposit: '＋ 入金を追加',
+  cardUnpaid: 'まだ入っていないカード代',
+  colDeposit: '入金',
+  listTotal: (amount) => `合計 ${amount}`,
+  cashMemo: 'メモ',
+  cashDaysTitle: (month) => `${month}月の日別`,
+  cashDaysEmpty: 'この月の現金の記録はまだありません。',
+  colCashNow: 'あったお金',
+  colExpenses: '経費',
+  colCashEnd: '残り',
+  colCard: 'カード',
+  colMemo: 'メモ',
 
   // ---------- 집계・명세 ----------
   periodLabel: '期間',

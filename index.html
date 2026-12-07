@@ -98,6 +98,57 @@
       </div>
     </section>
 
+    <!-- 현금: 지금 있는 돈 − 경비 = 남은 돈 (다음 날로 이어짐). 카드 결제(한 건씩 메모, 수수료·입금 예정)·메모 (매상과 따로) -->
+    <section class="view" id="view-cash" role="tabpanel" hidden>
+      <div class="pager">
+        <button type="button" class="pager__step" data-action="prev-day" data-text-label="prevDay">‹</button>
+        <label class="pager__label">
+          <span id="cash-date-label"></span>
+          <input type="date" id="cash-date">
+        </label>
+        <button type="button" class="pager__step" data-action="next-day" data-text-label="nextDay">›</button>
+        <button type="button" data-action="today" data-text="today"></button>
+      </div>
+      <div class="sales">
+        <div class="card">
+          <h2 id="cash-day-title"></h2>
+          <label class="wage-base cash-now">
+            <span data-text="cashNow"></span>
+            <span class="yen-input">
+              <input type="number" inputmode="numeric" min="0" step="100" id="cash-now" data-cash="start">
+              <span>円</span>
+            </span>
+          </label>
+          <p class="cash-start" id="cash-start"></p>
+          <h3 data-text="cashExpenses"></h3>
+          <div id="cash-expenses"></div>
+          <p class="cash-list-total" id="cash-expenses-total"></p>
+          <button type="button" class="add" data-action="add-cash-row" data-list="expenses" data-text="addExpense"></button>
+          <p class="cash-left">
+            <span data-text="cashLeft"></span>
+            <strong id="cash-left"></strong>
+          </p>
+          <h3 data-text="cashCard"></h3>
+          <div id="cash-cards"></div>
+          <p class="cash-list-total" id="cash-cards-total"></p>
+          <button type="button" class="add" data-action="add-cash-row" data-list="cards" data-text="addCard"></button>
+          <h3 data-text="cashDeposit"></h3>
+          <div id="cash-deposits"></div>
+          <p class="cash-list-total" id="cash-deposits-total"></p>
+          <button type="button" class="add" data-action="add-cash-row" data-list="deposits" data-text="addDeposit"></button>
+          <p class="cash-left">
+            <span data-text="cardUnpaid"></span>
+            <strong id="card-unpaid"></strong>
+          </p>
+          <label class="cash-memo">
+            <span data-text="cashMemo"></span>
+            <textarea id="cash-memo" data-cash="memo" rows="3"></textarea>
+          </label>
+        </div>
+        <div class="card" id="cash-month-days"></div>
+      </div>
+    </section>
+
     <!-- 집계・명세: 기간을 골라 캐스트별 합계와 영수증 모양 명세 -->
     <section class="view" id="view-summary" role="tabpanel" hidden>
       <div class="pager period">

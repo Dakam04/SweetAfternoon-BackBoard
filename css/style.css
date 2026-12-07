@@ -605,6 +605,91 @@ select:focus {
   background: var(--soft);
 }
 
+/* ---------- 현금 ---------- */
+
+.expense-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8em 34px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cash-memo {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.cash-memo textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--blue-ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.cash-memo textarea:focus {
+  outline: none;
+  border-color: var(--blue-ink);
+}
+
+.cash-list-total {
+  margin: 0;
+  font-size: 13px;
+  text-align: right;
+  color: var(--ink);
+}
+
+.cash-list-total:empty {
+  display: none;
+}
+
+.cash-now {
+  font-weight: bold;
+  color: var(--ink);
+}
+
+.cash-start {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cash-start:empty {
+  display: none;
+}
+
+/* 남은 돈: 지금 있는 돈 − 경비. 계산 결과라 크게 */
+.cash-left {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+.cash-left strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .cash-memo-cell {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
 /* ---------- 집계・명세 ---------- */
 
 .summary {
@@ -978,6 +1063,10 @@ select:focus {
     height: 44px;
   }
 
+  .expense-row {
+    grid-template-columns: minmax(0, 1fr) 7em 44px;
+  }
+
   .combo input {
     padding-right: 44px;
   }
@@ -1017,13 +1106,17 @@ select:focus {
     padding-right: calc(12px + env(safe-area-inset-right));
   }
 
+  /* 탭 5개가 한 줄에 들어가도록 글자는 줄바꿈하지 않고 좌우 여백을 줄인다 */
   .view-tabs {
     width: 100%;
     margin-left: 0;
+    gap: 4px;
   }
 
   .view-tabs__tab {
-    flex: 1;
+    flex: 1 1 auto;
+    padding: 8px;
+    white-space: nowrap;
   }
 
   .layout {
@@ -1133,6 +1226,7 @@ select:focus {
   .receipt-save,
   #view-entry,
   #view-sales,
+  #view-cash,
   #view-settings,
   #summary,
   dialog {
