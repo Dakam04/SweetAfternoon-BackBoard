@@ -1299,17 +1299,29 @@ function cardTotal(day) {
 // 날짜 순으로 「처음 있던 돈 − 경비 = 남은 돈」을 이어 간다.
 // 처음 있던 돈을 안 넣은 날은 전날 남은 돈에서 시작한다. 기록이 없는 날은 그대로 넘어간다.
 //   반환: { 'YYYY-MM-DD': { start, end } }
+//   diff: 직접 넣은 今あるお金 − 전날 남은 돈 (늘었으면 +, 줄었으면 −). 첫 기록이거나 안 넣었거나 같으면 null
 function cashLedger() {
   const ledger = {};
   let running = 0;
+  let hasPrev = false;
   for (const key of Object.keys(state.data.cash).sort()) {
     const day = state.data.cash[key];
     const start = day.start === null ? running : day.start;
     const end = start - expenseTotal(day);
-    ledger[key] = { start, end };
+    const diff = day.start !== null && hasPrev && day.start !== running ? day.start - running : null;
+    ledger[key] = { start, end, diff };
     running = end;
+    hasPrev = true;
   }
   return ledger;
+}
+
+// 차액 표시: +는 초록, −는 빨강
+function diffHtml(diff) {
+  if (!diff) {
+    return '';
+  }
+  return `<span class="cash-diff ${diff > 0 ? 'is-plus' : 'is-minus'}">${escapeHtml(TEXTS.cashDiff(diff))}</span>`;
 }
 
 // 전날까지의 남은 돈과, 그게 어느 날 기록인지
@@ -1371,9 +1383,11 @@ function renderCashStats() {
     now.value = isAuto ? (carried ? carried.amount : '') : day.start;
     now.classList.toggle('is-auto', isAuto && Boolean(carried));
   }
-  document.getElementById('cash-start').textContent = isAuto && carried
-    ? TEXTS.cashStart(TEXTS.yen(carried.amount), shortDate(carried.from))
-    : '';
+  // 전날에서 이어졌으면 안내, 직접 넣은 금액이 전날 남은 돈과 다르면 얼마나 다른지
+  const diff = !isAuto && carried && day.start !== carried.amount ? day.start - carried.amount : null;
+  document.getElementById('cash-start').innerHTML = isAuto && carried
+    ? escapeHtml(TEXTS.cashStart(TEXTS.yen(carried.amount), shortDate(carried.from)))
+    : (diff === null ? '' : `${escapeHtml(TEXTS.cashDiffFrom(TEXTS.yen(carried.amount)))} ${diffHtml(diff)}`);
   document.getElementById('cash-left').textContent = TEXTS.yen(start - expenseTotal(day));
 
   const month = monthKey(key);
@@ -1384,11 +1398,12 @@ function renderCashStats() {
   const sum = (pick) => days.reduce((acc, row) => acc + pick(row), 0);
   const rows = days.map((row) => `<tr${row.key === key ? ' class="is-current"' : ''}>
       <th scope="row"><button type="button" class="link-button" data-action="cash-day" data-date="${row.key}">${escapeHtml(shortDate(row.key))}</button></th>
+      <td>${diffHtml(row.diff)}</td>
       <td>${escapeHtml(TEXTS.yen(row.start))}</td>
       <td>${escapeHtml(TEXTS.yen(expenseTotal(row)))}</td>
       <td>${escapeHtml(TEXTS.yen(row.end))}</td>
       <td>${escapeHtml(TEXTS.yen(cardTotal(row)))}</td>
-      <td class="cash-memo-cell" title="${escapeHtml(row.memo)}">${escapeHtml(row.memo)}</td>
+      <td class="cash-memo-cell">${escapeHtml(row.memo)}</td>
     </tr>`);
   document.getElementById('cash-month-days').innerHTML = `<h2>${escapeHtml(TEXTS.cashDaysTitle(Number(month.slice(5))))}</h2>`
     + (rows.length === 0
@@ -1396,22 +1411,50 @@ function renderCashStats() {
       : `<div class="table-scroll"><table class="table">
         <thead><tr>
           <th scope="col">${escapeHtml(TEXTS.colDate)}</th>
+          <th scope="col">${escapeHtml(TEXTS.colDiff)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCashNow)}</th>
           <th scope="col">${escapeHtml(TEXTS.colExpenses)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCashEnd)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCard)}</th>
-          <th scope="col">${escapeHtml(TEXTS.colMemo)}</th>
+          <th scope="col" class="cash-memo-cell">${escapeHtml(TEXTS.colMemo)}</th>
         </tr></thead>
         <tbody>${rows.join('')}</tbody>
         <tfoot><tr>
           <th scope="row">${escapeHtml(TEXTS.totalRow)}</th>
+          <td>${diffHtml(sum((row) => row.diff || 0))}</td>
           <td></td>
           <td>${escapeHtml(TEXTS.yen(sum(expenseTotal)))}</td>
           <td></td>
           <td>${escapeHtml(TEXTS.yen(sum(cardTotal)))}</td>
           <td></td>
         </tr></tfoot>
-      </table></div>`);
+      </table></div>${cashDayCards(days, key, sum)}`);
+}
+
+// 휴대폰용: 표 대신 하루에 카드 하나 (새 날짜가 위). 넓은 화면에서는 CSS 로 숨긴다.
+function cashDayCards(days, key, sum) {
+  const item = (label, value) => `<span><small>${escapeHtml(label)}</small>${value}</span>`;
+  const yen = (amount) => escapeHtml(TEXTS.yen(amount));
+  const cards = [...days].reverse().map((row) => `<li class="cash-day${row.key === key ? ' is-current' : ''}">
+      <div class="cash-day__head">
+        <button type="button" class="link-button" data-action="cash-day" data-date="${row.key}">${escapeHtml(shortDate(row.key))}</button>
+        ${diffHtml(row.diff)}
+      </div>
+      <div class="cash-day__grid">
+        ${item(TEXTS.colCashNow, yen(row.start))}
+        ${item(TEXTS.colExpenses, yen(expenseTotal(row)))}
+        ${item(TEXTS.colCashEnd, yen(row.end))}
+        ${item(TEXTS.colCard, yen(cardTotal(row)))}
+      </div>
+      ${row.memo.trim() ? `<p class="cash-day__memo">${escapeHtml(row.memo)}</p>` : ''}
+    </li>`);
+  return `<ul class="cash-days">${cards.join('')}</ul>
+    <div class="cash-days__total">
+      <strong>${escapeHtml(TEXTS.totalRow)}</strong>
+      ${item(TEXTS.colDiff, diffHtml(sum((row) => row.diff || 0)) || '—')}
+      ${item(TEXTS.colExpenses, yen(sum(expenseTotal)))}
+      ${item(TEXTS.colCard, yen(sum(cardTotal)))}
+    </div>`;
 }
 
 // 칠 때마다 저장하고 계산 결과만 다시 그린다 (입력칸 포커스가 빠지지 않도록).
