@@ -28,10 +28,9 @@ const state = {
   // wage: { base, nightRate }  시급 설정. cast.rate / cast.nightRate 가 있으면 그쪽을 쓴다.
   // sales: { 'YYYY-MM-DD': { guests, store, remote } }  그날의 손님 수와 매상(가게・원격, 円)
   // targets: { 'YYYY-MM': amount }  그달의 목표 매상(円)
-  // cash: { 'YYYY-MM-DD': { start, expenses: [{ name, amount }], cards: [{ name, amount }], deposits: [{ name, amount }], memo } }  가게 현금. 매상(sales)과는 따로 둔다.
+  // cash: { 'YYYY-MM-DD': { start, expenses: [{ name, amount }], cards: [{ name, amount }], memo } }  가게 현금. 매상(sales)과는 따로 둔다.
   //   start: 그날 처음에 있던 돈(今あるお金). 안 넣었으면 null = 전날 남은 돈. 남은 돈 = start − 경비
-  //   cards: 카드 결제 한 건씩(name 은 메모), deposits: 카드 대금이 통장에 들어온 것
-  //   아직 안 들어온 카드 대금 = 그날까지의 cards 합계 − deposits 합계
+  //   cards: 카드 결제 한 건씩(name 은 메모)
   //   카드는 가게로 들어오는 돈이지만 레지 현금이 아니라 나중에 입금되므로 현금 계산에는 안 넣는다.
   //   expenses: 가게 현금에서 낸 경비, cash: 직접 고친 남은 현금(안 고쳤으면 null = 계산한 금액), memo: 메모
   data: { casts: [], items: [], days: {}, rosters: {}, works: {}, wage: { base: 0, nightRate: 0 }, sales: {}, targets: {}, cash: {} },
@@ -275,7 +274,7 @@ function toCount(value) {
 // 경비 칸은 입력 중에 빈 줄이 있을 수 있으므로, 이름이나 금액이 있는 것만 「들어 있다」고 본다.
 function hasCashContent(day) {
   const filled = (rows) => rows.some((row) => row.name.trim() || row.amount);
-  return Boolean(day.start !== null || day.memo.trim() || filled(day.expenses) || filled(day.cards) || filled(day.deposits));
+  return Boolean(day.start !== null || day.memo.trim() || filled(day.expenses) || filled(day.cards));
 }
 
 function normalizeCash(value) {
@@ -294,7 +293,6 @@ function normalizeCash(value) {
       cards: Array.isArray(raw.cards)
         ? raw.cards.map(normalizeExpense).filter(Boolean)
         : (toAmount(raw.card) ? [{ name: '', amount: toAmount(raw.card) }] : []),
-      deposits: Array.isArray(raw.deposits) ? raw.deposits.map(normalizeExpense).filter(Boolean) : [],
       memo: typeof raw.memo === 'string' ? raw.memo : '',
     };
     if (hasCashContent(day)) {
@@ -1273,14 +1271,13 @@ function handleSalesInput(event) {
 // ---------- 현금 ----------
 
 function cashOf(key) {
-  return state.data.cash[key] || { start: null, expenses: [], cards: [], deposits: [], memo: '' };
+  return state.data.cash[key] || { start: null, expenses: [], cards: [], memo: '' };
 }
 
 // 줄마다 이름(메모)과 금액을 넣는 목록: 경비와 카드 결제
 const CASH_LISTS = {
   expenses: { placeholder: 'expenseNamePlaceholder', nameLabel: 'expenseName', amountLabel: 'expenseAmount' },
   cards: { placeholder: 'cardNamePlaceholder', nameLabel: 'cardName', amountLabel: 'cardAmount' },
-  deposits: { placeholder: 'depositNamePlaceholder', nameLabel: 'depositName', amountLabel: 'depositAmount' },
 };
 
 function listTotal(rows) {
@@ -1297,17 +1294,6 @@ function expenseTotal(day) {
 
 function cardTotal(day) {
   return listTotal(day.cards);
-}
-
-function depositTotal(day) {
-  return listTotal(day.deposits);
-}
-
-// 그날까지 카드로 결제된 것 중 아직 통장에 안 들어온 금액
-function cardUnpaid(key) {
-  return Object.keys(state.data.cash)
-    .filter((date) => date <= key)
-    .reduce((acc, date) => acc + cardTotal(state.data.cash[date]) - depositTotal(state.data.cash[date]), 0);
 }
 
 // 날짜 순으로 「처음 있던 돈 − 경비 = 남은 돈」을 이어 간다.
@@ -1351,7 +1337,6 @@ function renderCash() {
   document.getElementById('cash-memo').value = day.memo;
   renderCashList('expenses');
   renderCashList('cards');
-  renderCashList('deposits');
   renderCashStats();
 }
 
@@ -1390,7 +1375,6 @@ function renderCashStats() {
     ? TEXTS.cashStart(TEXTS.yen(carried.amount), shortDate(carried.from))
     : '';
   document.getElementById('cash-left').textContent = TEXTS.yen(start - expenseTotal(day));
-  document.getElementById('card-unpaid').textContent = TEXTS.yen(cardUnpaid(key));
 
   const month = monthKey(key);
   const days = Object.keys(state.data.cash)
@@ -1404,7 +1388,6 @@ function renderCashStats() {
       <td>${escapeHtml(TEXTS.yen(expenseTotal(row)))}</td>
       <td>${escapeHtml(TEXTS.yen(row.end))}</td>
       <td>${escapeHtml(TEXTS.yen(cardTotal(row)))}</td>
-      <td>${escapeHtml(TEXTS.yen(depositTotal(row)))}</td>
       <td class="cash-memo-cell" title="${escapeHtml(row.memo)}">${escapeHtml(row.memo)}</td>
     </tr>`);
   document.getElementById('cash-month-days').innerHTML = `<h2>${escapeHtml(TEXTS.cashDaysTitle(Number(month.slice(5))))}</h2>`
@@ -1417,7 +1400,6 @@ function renderCashStats() {
           <th scope="col">${escapeHtml(TEXTS.colExpenses)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCashEnd)}</th>
           <th scope="col">${escapeHtml(TEXTS.colCard)}</th>
-          <th scope="col">${escapeHtml(TEXTS.colDeposit)}</th>
           <th scope="col">${escapeHtml(TEXTS.colMemo)}</th>
         </tr></thead>
         <tbody>${rows.join('')}</tbody>
@@ -1427,7 +1409,6 @@ function renderCashStats() {
           <td>${escapeHtml(TEXTS.yen(sum(expenseTotal)))}</td>
           <td></td>
           <td>${escapeHtml(TEXTS.yen(sum(cardTotal)))}</td>
-          <td>${escapeHtml(TEXTS.yen(sum(depositTotal)))}</td>
           <td></td>
         </tr></tfoot>
       </table></div>`);
@@ -1467,7 +1448,7 @@ function addCashRow(list) {
   saveCashDay({ ...day, [list]: [...day[list], { name: '', amount: 0 }] });
   renderCashList(list);
   renderCashStats();
-  // 경비는 항목 이름부터, 카드·입금은 금액부터 넣는 경우가 많다.
+  // 경비는 항목 이름부터, 카드는 금액부터 넣는 경우가 많다.
   const field = list === 'expenses' ? 'name' : 'amount';
   const inputs = document.querySelectorAll(`#cash-${list} [data-field="${field}"]`);
   inputs[inputs.length - 1]?.focus();

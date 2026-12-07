@@ -98,7 +98,7 @@
       </div>
     </section>
 
-    <!-- 현금: 지금 있는 돈 − 경비 = 남은 돈 (다음 날로 이어짐). 카드 결제(한 건씩 메모, 수수료·입금 예정)·메모 (매상과 따로) -->
+    <!-- 현금: 지금 있는 돈 − 경비 = 남은 돈 (다음 날로 이어짐). 카드 결제(한 건씩 메모)·메모 (매상과 따로) -->
     <section class="view" id="view-cash" role="tabpanel" hidden>
       <div class="pager">
         <button type="button" class="pager__step" data-action="prev-day" data-text-label="prevDay">‹</button>
@@ -132,14 +132,6 @@
           <div id="cash-cards"></div>
           <p class="cash-list-total" id="cash-cards-total"></p>
           <button type="button" class="add" data-action="add-cash-row" data-list="cards" data-text="addCard"></button>
-          <h3 data-text="cashDeposit"></h3>
-          <div id="cash-deposits"></div>
-          <p class="cash-list-total" id="cash-deposits-total"></p>
-          <button type="button" class="add" data-action="add-cash-row" data-list="deposits" data-text="addDeposit"></button>
-          <p class="cash-left">
-            <span data-text="cardUnpaid"></span>
-            <strong id="card-unpaid"></strong>
-          </p>
           <label class="cash-memo">
             <span data-text="cashMemo"></span>
             <textarea id="cash-memo" data-cash="memo" rows="3"></textarea>
