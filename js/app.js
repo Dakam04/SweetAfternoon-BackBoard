@@ -1431,11 +1431,11 @@ function renderCashStats() {
       </table></div>${cashDayCards(days, key, sum)}`);
 }
 
-// 휴대폰용: 표 대신 하루에 카드 하나 (새 날짜가 위). 넓은 화면에서는 CSS 로 숨긴다.
+// 휴대폰용: 표 대신 하루에 카드 하나 (표와 같이 날짜 순). 넓은 화면에서는 CSS 로 숨긴다.
 function cashDayCards(days, key, sum) {
   const item = (label, value) => `<span><small>${escapeHtml(label)}</small>${value}</span>`;
   const yen = (amount) => escapeHtml(TEXTS.yen(amount));
-  const cards = [...days].reverse().map((row) => `<li class="cash-day${row.key === key ? ' is-current' : ''}">
+  const cards = days.map((row) => `<li class="cash-day${row.key === key ? ' is-current' : ''}">
       <div class="cash-day__head">
         <button type="button" class="link-button" data-action="cash-day" data-date="${row.key}">${escapeHtml(shortDate(row.key))}</button>
         ${diffHtml(row.diff)}
